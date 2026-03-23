@@ -1,0 +1,175 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: GatewayService
+
+  redis:
+    host: localhost
+    port: 6379
+
+  cloud:
+    gateway:
+      routes:
+        # PUBLIC USER ROUTES WILL NOT HAVE ANY FILTER AS RATE_LIMITER_CONFIG EXPECTS SECURITY CONTEXT
+        - id: UserServicePublic
+          uri: http://localhost:8081
+          predicates:
+            - Path=/rsb/user/login,/rsb/user/register
+
+        - id: UserService
+          uri: http://localhost:8081
+          predicates:
+            - Path=/rsb/user/**
+          filters:              #Apply filters (RateLimit / Retry / CircuitBreaker)
+            #- StripPrefix=2     #it'll ignore(strip) /rsb and /user part, and gateway will forward next part of endpoint to the user service which will help to map endpoints more quickly and efficiently
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"       #adding user key resolver bean (check RateLimiterConfig). otherwise userService will be down
+                redis-rate-limiter.replenishRate: 20      #20 requests per second allowed
+                redis-rate-limiter.burstCapacity: 40      #User sends 40 requests instantly → allowed. Then tokens refill at 20/sec
+            - name: Retry
+              args:
+                retries: 3          #If the service fails, gateway automatically retries 3 times.
+                statuses:
+                  - BAD_GATEWAY
+                  - SERVICE_UNAVAILABLE      #Retry triggers only for these statuses
+                methods:
+                  - GET
+                  - POST    #Retry triggers only for these methods
+            - name: CircuitBreaker
+              args:
+                name: userServiceCircuitBreaker
+                fallbackUri: forward:/fallback/user     #if service keeps falling, circuitBreaker opens, it stops calling the service temporarily and calls fallback method immediately,
+                #after sometimes, it goes back to half-open stage where it tests if service is responding or not. if service responds correctly, then circuitBreaker closes.
+                #if service fails to respond again, then circuitBreaker goes back to open from half open
+
+        - id: DriverService
+          uri: http://localhost:8082
+          predicates:
+            - Path=/rsb/drivers/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: driverServiceCircuitBreaker
+                fallbackUri: forward:/fallback/driver
+
+        - id: LocationService
+          uri: http://localhost:8083
+          predicates:
+            - Path=/rsb/location/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: locationServiceCircuitBreaker
+                fallbackUri: forward:/fallback/location
+
+        - id: RideService
+          uri: http://localhost:8084
+          predicates:
+            - Path=/rsb/rides/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+            - name: Retry
+              args:
+                retries: 3
+                statuses:
+                  - BAD_GATEWAY
+                  - SERVICE_UNAVAILABLE
+            - name: CircuitBreaker
+              args:
+                name: rideServiceCircuitBreaker
+                fallbackUri: forward:/fallback/ride
+
+        - id: RagService
+          uri: http://localhost:8095
+          predicates:
+            - Path=/rsb/ai/**
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8181/realms/ride-sharing
+
+  main:
+    web-application-type: reactive
+
+
+#circuitBreaker instance properties
+resilience4j:
+  circuitbreaker:
+    instances:
+
+      userServiceCircuitBreaker:        #for userService circuitBreaker. check above
+        slidingWindowSize: 10           #circuitBreaker will monitor 10 requests...
+        failureRateThreshold: 50        #failure threshold is 50% means if 5 requests fail, circuitBreaker will open temporarily and hit fallback method
+        waitDurationInOpenState: 10s    #circuitBreaker will wait 10s in open state before going to half-open state
+
+      driverServiceCircuitBreaker:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+
+      locationServiceCircuitBreaker:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+
+      rideServiceCircuitBreaker:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+  observations:
+    key-values:
+      application: GatewayService
+
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    #Enable Swagger Aggregation in Gateway
+    urls:
+      - name: User Service
+        url: /rsb/user/api-docs
+      #- name: Driver Service             this service is temporarily down because keycloak-realm has been deleted
+      #  url: /rsb/drivers/api-docs
+      - name: Location Service
+        url: /rsb/location/api-docs
+      - name: Ride Service
+        url: /rsb/rides/api-docs
+      - name: AI RAG Service
+        url: /rsb/ai/api-docs
+
+
+loki:
+  url: http://localhost:3100/loki/api/v1/push

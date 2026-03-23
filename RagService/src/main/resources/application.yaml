@@ -1,0 +1,82 @@
+server:
+  port: 8095
+
+spring:
+  application:
+    name: RagService
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/ai_db
+    username: root
+    password: root
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: mistral
+          temperature: 0.7
+
+    #chatmemory schema...
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: always
+      profiles:
+        active: dev
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/rsb
+
+ollama:
+  base-url: http://localhost:11434
+  model: mistral
+  embedding-model: nomic-embed-text
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+  observations:
+    key-values:
+      application: GatewayService
+
+
+loki:
+  url: http://localhost:3100/loki/api/v1/push
+
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+  api-docs:
+    path: /rsb/ai/api-docs

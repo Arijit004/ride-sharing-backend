@@ -1,0 +1,118 @@
+# ==============================
+# 🟢 GENERAL
+# ==============================
+*.log
+*.pid
+*.seed
+*.out
+*.err
+*.stackdump
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+
+# ==============================
+# 🟢 JAVA / SPRING BOOT
+# ==============================
+target/
+build/
+*.class
+*.jar
+*.war
+*.ear
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+
+# Gradle
+.gradle/
+
+# ==============================
+# 🟢 IDE FILES
+# ==============================
+# IntelliJ
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# ==============================
+# 🟢 ENV / SECRETS
+# ==============================
+.env
+.env.*
+application-local.yml
+application-dev.yml
+application-prod.yml
+
+# ==============================
+# 🟢 DOCKER
+# ==============================
+docker/**/data/
+docker/**/logs/
+docker/**/tmp/
+docker/**/run/
+*.sock
+docker/ollama_data/
+
+# Docker volumes
+volumes/
+*.tar
+
+# ==============================
+# 🟢 DATABASE
+# ==============================
+# Postgres
+*.sql
+*.dump
+
+# MySQL
+*.cnf
+*.sock
+
+# Redis
+dump.rdb
+appendonly.aof
+
+# ==============================
+# 🟢 KAFKA / ZOOKEEPER
+# ==============================
+kafka-logs/
+zookeeper-data/
+zookeeper-logs/
+
+# ==============================
+# 🟢 LOGGING / MONITORING
+# ==============================
+logs/
+*.log
+
+# Prometheus / Grafana temp
+*.db
+
+# ==============================
+# 🟢 FRONTEND (if added later)
+# ==============================
+node_modules/
+dist/
+build/
+
+# ==============================
+# 🟢 OS FILES
+# ==============================
+*.lock
+*.bak
+*.orig
+
+# ==============================
+# 🟢 TEST / COVERAGE
+# ==============================
+coverage/
+*.coverage
